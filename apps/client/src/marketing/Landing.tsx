@@ -1,6 +1,6 @@
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import { ArrowRight, Check, CheckCircle2, ClipboardList, Store, Calendar, CreditCard, PartyPopper, Monitor, ShoppingCart } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, ClipboardList, Store, Calendar, CreditCard, PartyPopper, Monitor, ShoppingCart, Package } from 'lucide-react';
 import ThemeShowcase from './ThemeShowcase';
 import { CHECKLISTS, COLOR_MAP } from './Guide';
 
@@ -10,20 +10,32 @@ const BRAND_2 = '#A855F7';
 // ── Content ───────────────────────────────────────────────────────────────────
 
 const INDUSTRIES = [
-  { label: 'Barbers', img: '/landing/hair-svc-1.jpg' },
-  { label: 'Salons', img: '/landing/hair-hero.jpg' },
-  { label: 'Fitness', img: '/landing/fitness-hero.jpg' },
   { label: 'Shops', img: '/landing/candle-hero.jpg' },
+  { label: 'Salons', img: '/landing/hair-hero.jpg' },
+  { label: 'Makers', img: '/landing/candle-prod-2.jpg' },
+  { label: 'Barbers', img: '/landing/hair-svc-1.jpg' },
+  { label: 'Boutiques', img: '/landing/candle-prod-1.jpg' },
   { label: 'Photographers', img: '/landing/photo-hero.jpg' },
-  { label: 'Wellness', img: '/landing/fitness-prog-2.jpg' },
 ];
 
 const FEATURES = [
   { icon: Monitor, color: '#7C3AED', title: 'Website Builder', desc: '17 themes, professional and mobile ready.' },
-  { icon: ShoppingCart, color: '#D946EF', title: 'Online Store', desc: 'Sell your products, ship or pick up.' },
-  { icon: Calendar, color: '#3B82F6', title: 'Booking Calendar', desc: 'Clients book and pay for your services.' },
+  { icon: ShoppingCart, color: '#D946EF', title: 'Online Store', desc: 'Sell products with sizes, options and checkout.' },
+  { icon: Calendar, color: '#3B82F6', title: 'Booking Calendar', desc: 'Clients book and pay for services, too.' },
   { icon: CreditCard, color: '#22C55E', title: 'Payments', desc: 'Get paid securely, straight to your bank.' },
   { icon: PartyPopper, color: '#F59E0B', title: 'Built-in Growth', desc: 'Reminders, and a free flyer for your first sale.' },
+];
+
+const OFFERS = [
+  { icon: ShoppingCart, color: '#D946EF', img: '/landing/candle-hero.jpg', title: 'Sell products',
+    desc: 'Candles, lashes, apparel, prints, treats. Anything you make or stock.',
+    points: ['Photos, sizes, colors and custom options', 'Customers check out and enter their shipping address', 'Discount codes and order emails'] },
+  { icon: Calendar, color: '#3B82F6', img: '/landing/hair-svc-1.jpg', title: 'Take bookings',
+    desc: 'Cuts, sessions, classes, appointments. Anything you do by the hour.',
+    points: ['A live calendar with your hours', 'Deposits or full payment up front', 'Reminders and easy rescheduling'] },
+  { icon: Package, color: '#7C3AED', img: '/landing/photo-hero.jpg', title: 'Do both on one site',
+    desc: 'Sell a product and book a service from the same website and the same checkout.',
+    points: ['One site, one dashboard, one payout', 'Lash artist with a lash-care shop', 'Photographer with prints and sessions'] },
 ];
 
 const STEPS = [
@@ -36,7 +48,7 @@ const STEPS = [
 const PLANS = [
   {
     name: 'Starter', price: '$0', desc: 'Everything you need to get online and start selling.', cta: 'Start free', highlight: false,
-    features: ['Online store or booking page', 'Up to 5 products and 3 services', '11 free themes', 'Stripe payments', 'Free first-sale flyer'],
+    features: ['Online store and booking page together', 'Up to 5 products and 3 services', '11 free themes', 'Stripe payments', 'Free first-sale flyer'],
   },
   {
     name: 'Pro', price: '$29', desc: 'For growing businesses that want to look fully custom.', cta: 'Get Pro', highlight: true,
@@ -49,10 +61,11 @@ const PLANS = [
 ];
 
 const FAQ = [
+  { q: 'Can I sell products and take bookings on the same site?', a: 'Yes. That is the point. Add products, services or both. Customers can buy and book from the same website, and you manage everything in one dashboard.' },
   { q: 'Do I need my own domain?', a: 'No. You get a free address right away. You can connect your own domain on the Business plan.' },
   { q: 'How do I get paid?', a: 'Through Stripe, straight to your bank. Connecting takes about 5 minutes, right after you launch.' },
   { q: 'Can I try the paid themes first?', a: 'Yes. Preview every theme with your own details. You only pay if you want to publish a Pro theme.' },
-  { q: 'What does the free plan include?', a: 'Your own online store or booking page with up to 5 products and 3 services, 11 themes and Stripe payments. Pro adds unlimited products and services, service options, all 17 themes and your own branding.' },
+  { q: 'What does the free plan include?', a: 'Your own online store and booking page with up to 5 products and 3 services, 11 themes and Stripe payments. Pro adds unlimited products and services, service options, all 17 themes and your own branding.' },
   { q: 'Can I cancel anytime?', a: 'Yes. No contracts. Your site stays live on the free plan.' },
   { q: 'Can customers reschedule?', a: 'Yes. They get a private link in their confirmation and reminder emails.' },
   { q: "I'm not techy. Is this for me?", a: "That's who it's for. If you can use Instagram, you can build your site." },
@@ -82,7 +95,7 @@ function HeroDevices() {
             <span className="absolute left-4 top-[128px] rounded bg-[#3b2f2a] px-3 py-2 text-[10px] font-semibold text-white">Book Appointment</span>
           </div>
           <div className="grid grid-cols-4 gap-1.5 p-2.5">
-            {['hair-svc-1', 'hair-svc-2', 'hair-hero', 'photo-sess-1'].map((n) => (
+            {['hair-svc-1', 'hair-svc-2', 'hair-hero', 'candle-prod-1'].map((n) => (
               <div key={n} className="h-[46px] rounded-lg bg-cover bg-center" style={{ backgroundImage: `url(/landing/${n}.jpg)` }} />
             ))}
           </div>
@@ -110,6 +123,10 @@ function HeroDevices() {
         <div className="absolute left-[420px] top-[440px] flex items-center gap-2.5 rounded-2xl bg-white px-3.5 py-2.5 text-xs font-bold shadow-xl shadow-indigo-900/15">
           <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-green-100 text-green-600">$</span>
           <div>New booking paid<br /><span className="font-semibold text-slate-500">Haircut · $45.00</span></div>
+        </div>
+        <div className="absolute left-[400px] top-[505px] flex items-center gap-2.5 rounded-2xl bg-white px-3.5 py-2.5 text-xs font-bold shadow-xl shadow-indigo-900/15">
+          <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-fuchsia-100 text-fuchsia-600">🛍️</span>
+          <div>New order paid<br /><span className="font-semibold text-slate-500">Gift Set + 2 more · $104.00</span></div>
         </div>
       </div>
     </div>
@@ -169,9 +186,14 @@ export default function Landing() {
               </span><br />
               Online.
             </h1>
-            <p className="mt-8 max-w-[520px] text-lg leading-relaxed text-slate-600 sm:text-xl">
-              Your website, online store, booking calendar and payments, <b style={{ color: BRAND }}>all in one place</b>. Set up in about 10 minutes. No coding.
+            <p className="mt-6 max-w-[520px] text-lg leading-relaxed text-slate-600 sm:text-xl">
+              Sell products, take bookings and get paid, <b style={{ color: BRAND }}>all from one website</b>. Build it in about 10 minutes. No coding.
             </p>
+            <div className="mt-5 flex flex-wrap gap-2 text-[13px] font-bold">
+              <span className="rounded-full bg-fuchsia-100 px-3.5 py-1.5 text-fuchsia-800">🛍️ Sell products</span>
+              <span className="rounded-full bg-blue-100 px-3.5 py-1.5 text-blue-800">📅 Take bookings</span>
+              <span className="rounded-full bg-green-100 px-3.5 py-1.5 text-green-800">💳 Get paid</span>
+            </div>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link to="/sign-up" className={cta} style={{ background: BRAND }}>Build my website free <ArrowRight size={16} /></Link>
               <a href="#how" className="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white px-7 py-3.5 text-base font-bold text-slate-900 shadow-sm transition-colors hover:bg-slate-50">See how it works</a>
@@ -211,6 +233,32 @@ export default function Landing() {
           <div className="flex flex-wrap justify-center gap-x-10 gap-y-2 pb-2 pt-6 text-[13px] font-bold text-slate-700">
             {['No coding required', 'Set up in minutes', 'Secure payments', 'Mobile friendly'].map((t) => (
               <span key={t} className="flex items-center gap-2"><Check size={14} style={{ color: BRAND }} strokeWidth={3} />{t}</span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Sell, book, or both ── */}
+      <section id="sell-and-book" className="px-6 pt-20">
+        <div className="mx-auto max-w-[1104px]">
+          <span className="mb-3.5 inline-block rounded-full bg-violet-100 px-3 py-1.5 text-xs font-extrabold tracking-widest text-violet-700">SELL. BOOK. OR BOTH.</span>
+          <h2 className="text-3xl font-black leading-[1.08] tracking-tight sm:text-[44px]">One site that sells your products<br />and books your clients.</h2>
+          <p className="mt-3.5 max-w-2xl text-lg text-slate-600">Pick a theme, add what you offer, and your store and calendar are built into the same website. No plugins, no second app.</p>
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
+            {OFFERS.map((o) => (
+              <div key={o.title} className="overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-sm">
+                <div className="h-40 bg-cover bg-center" style={{ backgroundImage: `url(${o.img})` }} />
+                <div className="p-6">
+                  <div className="mb-3 flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg text-white" style={{ background: o.color }}><o.icon size={18} /></span>
+                    <p className="text-lg font-bold">{o.title}</p>
+                  </div>
+                  <p className="text-sm leading-relaxed text-slate-600">{o.desc}</p>
+                  <ul className="mt-4 flex flex-col gap-2 text-[13px] text-slate-700">
+                    {o.points.map((p) => <li key={p} className="flex items-start gap-2"><Check size={14} className="mt-0.5 shrink-0" style={{ color: BRAND }} strokeWidth={3} />{p}</li>)}
+                  </ul>
+                </div>
+              </div>
             ))}
           </div>
         </div>
@@ -287,13 +335,13 @@ export default function Landing() {
             </p>
             <div className="mt-6 max-w-md rounded-2xl bg-white p-4 text-slate-900 shadow-2xl shadow-black/30">
               <p className="text-xs font-semibold text-slate-500">To: you@yourbusiness.com</p>
-              <p className="my-1 text-[15px] font-bold">🎉 Congratulations on your first booking, Glow Studio!</p>
+              <p className="my-1 text-[15px] font-bold">🎉 Congratulations on your first sale, Glow Studio!</p>
               <p className="text-[13px] text-slate-600">Your flyers are ready: one for your feed, one for Stories. Download and post.</p>
             </div>
           </div>
           <div className="relative mx-auto h-[420px] w-full max-w-[520px] sm:h-[470px]">
-            <img src="/landing/flyer-post.jpg" alt="Example first-booking flyer for Instagram" className="absolute left-0 top-10 w-[50%] -rotate-[3deg] rounded-2xl border border-white/20 shadow-2xl shadow-black/50" />
-            <img src="/landing/flyer-story.jpg" alt="Example first-booking flyer for Stories" className="absolute left-[52%] top-0 w-[42%] rotate-[3deg] rounded-2xl border border-white/20 shadow-2xl shadow-black/50" />
+            <img src="/landing/flyer-post.jpg" alt="Example first-sale flyer for Instagram" className="absolute left-0 top-10 w-[50%] -rotate-[3deg] rounded-2xl border border-white/20 shadow-2xl shadow-black/50" />
+            <img src="/landing/flyer-story.jpg" alt="Example first-sale flyer for Stories" className="absolute left-[52%] top-0 w-[42%] rotate-[3deg] rounded-2xl border border-white/20 shadow-2xl shadow-black/50" />
             <span className="absolute bottom-3 right-2 -rotate-3 rounded-full bg-amber-200 px-3.5 py-2 text-[13px] font-extrabold text-amber-900">Free, every store</span>
           </div>
         </div>
@@ -345,7 +393,7 @@ export default function Landing() {
       {/* ── Bottom CTA ── */}
       <section className="px-6 py-20 text-center" style={{ background: '#1e1b4b' }}>
         <h2 className="text-3xl font-black leading-tight tracking-tight text-white sm:text-[46px]">Your business deserves better<br />than five different apps.</h2>
-        <p className="mb-7 mt-3.5 text-lg text-indigo-200">Store. Bookings. Payments. All in one place.</p>
+        <p className="mb-7 mt-3.5 text-lg text-indigo-200">Products. Bookings. Payments. One website.</p>
         <Link to="/sign-up" className={cta} style={{ background: BRAND }}>Build my website free <ArrowRight size={16} /></Link>
       </section>
 
