@@ -102,7 +102,7 @@ export default function RecurringPlans() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setRefunding(null)}>
           <div className="w-full max-w-sm rounded-2xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
             <h2 className="text-lg font-semibold">Refund {refunding.customer_name}</h2>
-            <p className="mt-1 text-sm text-slate-500">Paid so far: {money(refunding.paid_cents)}. Leave the amount empty to refund the latest payment. Stripe keeps its processing fee on a refund.</p>
+            <p className="mt-1 text-sm text-slate-500">Paid so far: {money(refunding.paid_cents)}. Leave the amount empty to refund the latest payment. Stripe's processing fee and our platform fee are not returned on a refund.</p>
             <div className="relative mt-3">
               <span className="absolute inset-y-0 left-3 flex items-center text-sm text-slate-500">$</span>
               <input type="number" min="0" step="0.01" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} placeholder={(refunding.amount_cents / 100).toFixed(2)} className="w-full rounded-lg border border-slate-300 py-2 pl-7 pr-3 text-sm" />

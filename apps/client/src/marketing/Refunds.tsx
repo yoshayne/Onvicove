@@ -19,7 +19,7 @@ export default function Refunds() {
       <Section title="If you run a store">
         <p>You are responsible for refunds on your own sales, and we recommend you publish a refund policy for your customers. In your dashboard, go to Settings and use the Refund policy box. It appears as a link on your site and is the policy shown in the monthly-plan terms your customers agree to.</p>
         <Bullets items={[
-          'When you refund a payment, the platform fee we charged on it is refunded with it. Stripe\'s card processing fee is not returned by Stripe on a refund.',
+          'When you refund a payment, the customer gets their money back from your balance, and neither the platform fee we charged on that sale nor Stripe\'s card processing fee is returned to you.',
           'Monthly plans: cancelling stops future charges. Whether to refund a payment already made, in full or in part, is up to you.',
           'Disputes and chargebacks on your sales are handled between you, your customer and Stripe.',
         ]} />

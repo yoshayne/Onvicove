@@ -120,7 +120,7 @@ export default function BookingPaymentPanel({ booking, timezone }: { booking: Bo
             <>
               <p className="text-xs text-slate-500">
                 {(info.data?.card_refundable_cents ?? 0) > 0
-                  ? `Up to ${money(info.data!.card_refundable_cents)} goes back to their card through Stripe. Stripe keeps its processing fee on a refund. Anything else is recorded as returned by you.`
+                  ? `Up to ${money(info.data!.card_refundable_cents)} goes back to their card through Stripe. Stripe's processing fee and our platform fee are not returned on a refund. Anything else is recorded as returned by you.`
                   : 'This was not paid by card through Stripe, so it is recorded as returned by you.'}
               </p>
               <label className="flex items-center gap-2 text-sm text-slate-700">

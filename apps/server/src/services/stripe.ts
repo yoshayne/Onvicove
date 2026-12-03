@@ -206,6 +206,8 @@ export function usableStripeIds(row: StripeIdsRow, accountId: string) {
 
 /**
  * Refund a store's payment, whichever way it was charged (older payments live on the platform, newer ones on the store).
+ * Our platform fee is NOT refunded (refund_application_fee: false): the store refunds the customer in full out of its own
+ * balance and we keep the fee we earned on the sale, as the Terms and Refund Policy say.
  * `direct` tells the caller who bore Stripe's processing fee: Stripe never returns it on a refund, so on a direct charge
  * the store keeps that loss (on an older platform charge it was the platform's).
  */
@@ -217,11 +219,11 @@ export async function refundStorePayment(paymentIntentId: string, accountId: str
     throw err;
   });
   if (onPlatform) {
-    const refund = await stripe.refunds.create({ payment_intent: paymentIntentId, reverse_transfer: true, refund_application_fee: true, ...amt });
+    const refund = await stripe.refunds.create({ payment_intent: paymentIntentId, reverse_transfer: true, refund_application_fee: false, ...amt });
     return { refund, direct: false };
   }
   if (!accountId) throw new Error('No connected Stripe account for this payment');
-  const refund = await stripe.refunds.create({ payment_intent: paymentIntentId, refund_application_fee: true, ...amt }, { stripeAccount: accountId });
+  const refund = await stripe.refunds.create({ payment_intent: paymentIntentId, refund_application_fee: false, ...amt }, { stripeAccount: accountId });
   return { refund, direct: true };
 }
 
