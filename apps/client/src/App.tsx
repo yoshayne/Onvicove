@@ -69,6 +69,7 @@ import AdminSettings from './admin/Settings';
 import AdminCoupons from './admin/Coupons';
 import AdminMilestonePreview from './admin/MilestonePreview';
 import AdminDomainRequests from './admin/DomainRequests';
+import AdminDisputes from './admin/Disputes';
 import AdminCreateTenant from './admin/CreateTenant';
 
 const Wizard = lazy(() => import('./wizard/Wizard'));
@@ -254,6 +255,7 @@ export default function App() {
                 <Route path="funnel" element={<AdminFunnel />} />
                 <Route path="audit-log" element={<AdminAuditLog />} />
                 <Route path="domain-requests" element={<AdminDomainRequests />} />
+                <Route path="disputes" element={<AdminDisputes />} />
                 <Route path="coupons" element={<AdminCoupons />} />
                 <Route path="milestone-preview" element={<AdminMilestonePreview />} />
                 <Route path="announcements" element={<AdminAnnouncements />} />

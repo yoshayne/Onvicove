@@ -351,6 +351,18 @@ app.delete('/tenants', async (c) => {
   return c.json({ deleted: tenants.length });
 });
 
+// GET /api/admin/disputes — every customer dispute across stores, open ones first
+app.get('/disputes', async (c) => {
+  const rows = await db`
+    SELECT d.id, d.amount_cents, d.currency, d.reason, d.status, d.evidence_due_by, d.opened_at, d.closed_at,
+      d.stripe_dispute_id, d.stripe_account_id, t.company_name, t.id AS tenant_id
+    FROM disputes d LEFT JOIN tenants t ON t.id = d.tenant_id
+    ORDER BY (d.status IN ('won','lost','warning_closed')), d.evidence_due_by ASC NULLS LAST, d.opened_at DESC
+    LIMIT 200
+  `;
+  return c.json({ disputes: rows });
+});
+
 // GET /api/admin/audit-log?action=&admin_email=&target_type=&date_from=&date_to=&page=
 app.get('/audit-log', async (c) => {
   const q = (k: string) => c.req.query(k) || undefined;

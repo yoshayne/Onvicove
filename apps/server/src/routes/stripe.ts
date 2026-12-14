@@ -14,6 +14,7 @@ import { formatBookingTime } from '../lib/time';
 import { reconcilePayments, settleIfPaid } from '../services/reconcile';
 import { applySucceededPayment, type SucceededPayment } from '../services/paymentSucceeded';
 import { recordAccountState } from '../services/stripeAccounts';
+import { handleDispute } from '../services/disputes';
 import { summarizeAccount } from '../services/stripeRequirements';
 import { stripeDetailsSchema, buildPrefill, guessMcc, mccForBusinessType, MCC_OPTIONS, type StripeDetails } from '../services/stripePrefill';
 import { stripe, computePlatformFee, createBookingPaymentIntent, createStorePaymentIntent, ensureConnectedProfile, getOrCreateStripeCustomer } from '../services/stripe';
@@ -133,6 +134,29 @@ app.post('/connect-link', requireAuth, async (c) => {
     const message = err instanceof Error ? err.message : 'Stripe error';
     console.error('Stripe connect-link error:', message);
     return c.json({ error: message }, 500);
+  }
+});
+
+// GET /api/stripe/disputes — the store's recent customer disputes (newest first)
+app.get('/disputes', requireAuth, requireTenant, async (c) => {
+  const tenant = c.get('tenant') as { id: string };
+  const rows = await db`
+    SELECT id, amount_cents, currency, reason, status, evidence_due_by, opened_at, closed_at
+    FROM disputes WHERE tenant_id = ${tenant.id} ORDER BY opened_at DESC LIMIT 20
+  `;
+  return c.json({ disputes: rows });
+});
+
+// POST /api/stripe/dashboard-link — one-time sign-in link to the store's own Stripe dashboard (to answer disputes)
+app.post('/dashboard-link', requireAuth, requireTenant, async (c) => {
+  const tenant = c.get('tenant') as { stripe_account_id: string | null };
+  if (!tenant.stripe_account_id) return c.json({ error: 'Connect Stripe first.' }, 400);
+  try {
+    const link = await stripe.accounts.createLoginLink(tenant.stripe_account_id);
+    return c.json({ url: link.url });
+  } catch (err) {
+    console.error('Stripe dashboard link error:', err instanceof Error ? err.message : err);
+    return c.json({ error: "Couldn't open your Stripe dashboard. Finish payment setup first, or try again." }, 502);
   }
 });
 
@@ -321,6 +345,17 @@ app.post('/webhook', async (c) => {
   // Events from a store's own Stripe account: only its customer payments matter here. Anything else (e.g. the
   // store's own subscriptions) must never touch our tenants, and the payment must really belong to that store.
   const connectAccount = event.account as string | undefined;
+  // A customer disputed a payment (chargeback): record it and tell the store and us right away
+  if (event.type.startsWith('charge.dispute.')) {
+    try {
+      await handleDispute(event.data.object as Stripe.Dispute, connectAccount);
+    } catch (err) {
+      console.error('Dispute webhook error:', err);
+      return c.json({ error: 'Failed to process' }, 500); // Stripe will retry
+    }
+    return c.json({ received: true });
+  }
+
   // A store's Stripe account changed (verification done, payments paused...): keep our flag in step with Stripe
   if (connectAccount && event.type === 'account.updated') {
     await recordAccountState(connectAccount, event.data.object as { charges_enabled?: boolean; details_submitted?: boolean });

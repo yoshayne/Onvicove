@@ -771,3 +771,25 @@ ALTER TABLE staff ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0
 
 -- Products with a custom option (e.g. Lash Style) can let the customer pick more than one (e.g. 2 styles)
 ALTER TABLE products ADD COLUMN IF NOT EXISTS custom_pick_count INTEGER NOT NULL DEFAULT 1;
+
+-- Card disputes (chargebacks) opened against a store's payments. Recorded from Stripe's charge.dispute.* webhooks.
+CREATE TABLE IF NOT EXISTS disputes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID REFERENCES tenants(id) ON DELETE SET NULL,
+  stripe_dispute_id TEXT UNIQUE NOT NULL,
+  stripe_account_id TEXT,
+  stripe_charge_id TEXT,
+  payment_intent_id TEXT,
+  amount_cents INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'usd',
+  reason TEXT,
+  status TEXT NOT NULL,
+  evidence_due_by TIMESTAMPTZ,
+  opened_at TIMESTAMPTZ DEFAULT NOW(),
+  closed_at TIMESTAMPTZ,
+  tenant_notified_at TIMESTAMPTZ,
+  admin_notified_at TIMESTAMPTZ,
+  closed_notified_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_disputes_tenant ON disputes(tenant_id, opened_at DESC);

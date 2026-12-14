@@ -1131,3 +1131,80 @@ export async function sendInvite(data: {
     htmlContent: heroHtml,
   });
 }
+
+// ─── Disputes (chargebacks) ──────────────────────────────────────────────────
+
+function disputeMoney(cents: number, currency: string): string {
+  try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100); }
+  catch { return `$${(cents / 100).toFixed(2)}`; }
+}
+
+function disputeDeadline(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : 'the date shown in Stripe';
+}
+
+export async function sendTenantDisputeOpened(data: {
+  toEmail: string; companyName: string; amountCents: number; currency: string; reasonText: string; dueBy: string | null; dashboardUrl: string;
+}): Promise<void> {
+  const amount = disputeMoney(data.amountCents, data.currency);
+  await sendTransacEmail({
+    to: [{ email: data.toEmail, name: data.companyName }],
+    subject: `Action needed: a customer disputed a ${amount} payment — ${data.companyName}`,
+    htmlContent: wrap('A customer disputed a payment', `
+      <p>A customer asked their bank to reverse a <strong>${escapeHtml(amount)}</strong> payment to <strong>${escapeHtml(data.companyName)}</strong>.</p>
+      <p><strong>What they said:</strong> ${escapeHtml(data.reasonText)}</p>
+      <p>Stripe has taken that amount out of your balance while the bank reviews it, and usually charges a dispute fee as well.</p>
+      <p style="background:#fef3c7;border-radius:8px;padding:12px 14px"><strong>Respond by ${escapeHtml(disputeDeadline(data.dueBy))}.</strong> If you don't respond in time, you lose the dispute automatically.</p>
+      <p><strong>What to do</strong></p>
+      <ol>
+        <li>Open your Stripe dashboard from the Payouts page and find the dispute.</li>
+        <li>Upload your evidence: the receipt or order, proof you delivered the product or did the service, messages with the customer, and your refund policy.</li>
+        <li>Submit it before the deadline. If you win, the money returns to your balance.</li>
+      </ol>
+      <p>If you already refunded this customer or can settle it with them, tell them to contact their bank and withdraw the dispute.</p>
+      ${btn('Open Payouts', data.dashboardUrl)}
+    `),
+  });
+}
+
+export async function sendTenantDisputeClosed(data: {
+  toEmail: string; companyName: string; amountCents: number; currency: string; reasonText: string; outcome: 'won' | 'lost' | 'closed'; dashboardUrl: string;
+}): Promise<void> {
+  const amount = disputeMoney(data.amountCents, data.currency);
+  const line = data.outcome === 'won'
+    ? `Good news: you won the dispute. The ${escapeHtml(amount)} returns to your Stripe balance.`
+    : data.outcome === 'lost'
+      ? `The bank decided in the customer's favor. The ${escapeHtml(amount)} stays with the customer and is not returned to you.`
+      : `The dispute for ${escapeHtml(amount)} was closed without a charge against you.`;
+  await sendTransacEmail({
+    to: [{ email: data.toEmail, name: data.companyName }],
+    subject: `Dispute ${data.outcome === 'won' ? 'won' : data.outcome === 'lost' ? 'lost' : 'closed'} — ${amount} — ${data.companyName}`,
+    htmlContent: wrap(data.outcome === 'won' ? 'You won the dispute' : 'Your dispute has been decided', `
+      <p>${line}</p>
+      <p><strong>What the customer said:</strong> ${escapeHtml(data.reasonText)}</p>
+      ${btn('Open Payouts', data.dashboardUrl)}
+    `),
+  });
+}
+
+export async function sendAdminDispute(data: {
+  companyName: string; amountCents: number; currency: string; reasonText: string; stage: 'opened' | 'won' | 'lost' | 'closed';
+  stripeAccountId: string | null; stripeDisputeId: string; dueBy: string | null; adminUrl: string;
+}): Promise<void> {
+  const admins = adminRecipients();
+  if (admins.length === 0) return;
+  const amount = disputeMoney(data.amountCents, data.currency);
+  await sendTransacEmail({
+    to: admins,
+    subject: `Dispute ${data.stage}: ${amount} — ${data.companyName}`,
+    htmlContent: wrap(`Dispute ${data.stage}`, `
+      <p><strong>Store:</strong> ${escapeHtml(data.companyName)}</p>
+      <p><strong>Amount:</strong> ${escapeHtml(amount)}</p>
+      <p><strong>Reason:</strong> ${escapeHtml(data.reasonText)}</p>
+      ${data.dueBy ? `<p><strong>Evidence due:</strong> ${escapeHtml(disputeDeadline(data.dueBy))}</p>` : ''}
+      <p><strong>Stripe account:</strong> ${escapeHtml(data.stripeAccountId ?? 'platform')}<br/><strong>Dispute:</strong> ${escapeHtml(data.stripeDisputeId)}</p>
+      <p style="font-size:13px;color:#64748b">If the platform is liable for this store's negative balance, Stripe may reserve funds from your balance until it is repaid or the dispute is won.</p>
+      ${btn('View disputes', data.adminUrl)}
+    `),
+  });
+}
