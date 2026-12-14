@@ -9,11 +9,12 @@ import { requireAdmin } from '../middleware/admin';
 import { stripe, refundStorePayment } from '../services/stripe';
 import { refreshStripeStatuses } from '../services/stripeAccounts';
 import { recordAdminAction } from '../services/auditLog';
+import { syncDisputesFromStripe, disputeReasonText } from '../services/disputes';
 import { getPlatformSettings, savePlatformSettings, DEFAULT_PLATFORM_SETTINGS, type PlatformSettings } from '../services/settings';
 import {
   sendPlanUpgraded, sendPlanDowngraded, sendAccountSuspended, sendAccountReactivated,
   sendOrderRefunded, sendBookingRefunded, sendAdminRefund,
-  sendInvite,
+  sendInvite, sendTenantDisputeOpened, sendTenantNote,
 } from '../services/email';
 import { renderFlyerSet, loadFlyerStore, FLYER_FORMATS, firstSaleInfo, sendFirstSaleToOwner } from '../services/milestones';
 import { getSignedFileUrl } from '../services/storage';
@@ -361,6 +362,46 @@ app.get('/disputes', async (c) => {
     LIMIT 200
   `;
   return c.json({ disputes: rows });
+});
+
+// POST /api/admin/disputes/sync — pull disputes from Stripe now (ones that opened before the webhook events were on)
+app.post('/disputes/sync', async (c) => {
+  const result = await syncDisputesFromStripe();
+  await logAdminAction(c, 'sync_disputes', 'dispute', null, result);
+  return c.json(result);
+});
+
+// POST /api/admin/disputes/:id/email — email the store about a dispute: the standard reminder, or the admin's own note
+app.post('/disputes/:id/email', async (c) => {
+  const parsed = z.object({ note: z.string().trim().max(2000).optional() }).safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) return c.json({ error: 'Invalid request' }, 400);
+  const rows = await db`
+    SELECT d.*, t.company_name, u.email AS owner_email
+    FROM disputes d LEFT JOIN tenants t ON t.id = d.tenant_id LEFT JOIN users u ON u.clerk_user_id = t.clerk_user_id
+    WHERE d.id = ${c.req.param('id')} LIMIT 1
+  `;
+  const d = rows[0];
+  if (!d) return c.json({ error: 'Dispute not found' }, 404);
+  if (!d.owner_email) return c.json({ error: 'This dispute has no store with an email on file.' }, 400);
+  const dashboardUrl = `${getBaseUrl()}/dashboard/payouts`;
+  try {
+    if (parsed.data.note) {
+      await sendTenantNote({
+        toEmail: d.owner_email as string, companyName: d.company_name as string,
+        subject: `About your customer dispute — ${d.company_name as string}`, note: parsed.data.note, buttonText: 'Open Payouts', buttonUrl: dashboardUrl,
+      });
+    } else {
+      await sendTenantDisputeOpened({
+        toEmail: d.owner_email as string, companyName: d.company_name as string, amountCents: d.amount_cents as number, currency: d.currency as string,
+        reasonText: disputeReasonText(d.reason as string | null), dueBy: d.evidence_due_by ? new Date(d.evidence_due_by as string).toISOString() : null, dashboardUrl,
+      });
+    }
+  } catch (err) {
+    console.error('Dispute email error:', err);
+    return c.json({ error: "The email couldn't be sent. Try again." }, 502);
+  }
+  await logAdminAction(c, 'email_dispute', 'dispute', d.id as string, { company_name: d.company_name, custom_note: !!parsed.data.note });
+  return c.json({ sent: true });
 });
 
 // GET /api/admin/audit-log?action=&admin_email=&target_type=&date_from=&date_to=&page=

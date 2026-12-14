@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { UserButton } from '@clerk/clerk-react';
+import { useQuery } from '@tanstack/react-query';
+import { useApi } from '../lib/api';
 import { LayoutDashboard, Building2, Receipt, ScrollText, Menu, X, Settings as SettingsIcon, Tag, Globe, Filter, PartyPopper, Megaphone, DatabaseBackup, ShieldAlert } from 'lucide-react';
 
 const navItems = [
@@ -20,6 +22,15 @@ const navItems = [
 
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const api = useApi();
+  // Open disputes show as a red count on the menu so a new one is hard to miss
+  const disputes = useQuery({
+    queryKey: ['admin', 'disputes'],
+    queryFn: () => api.get<{ disputes: { status: string }[] }>('/admin/disputes'),
+    refetchInterval: 60_000,
+    retry: false,
+  });
+  const openDisputes = (disputes.data?.disputes ?? []).filter((d) => !['won', 'lost', 'warning_closed'].includes(d.status)).length;
 
   return (
     <div className="flex min-h-screen bg-slate-50">
@@ -62,6 +73,9 @@ export default function AdminLayout() {
             >
               <item.icon size={18} />
               {item.label}
+              {item.to === '/admin/disputes' && openDisputes > 0 && (
+                <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">{openDisputes}</span>
+              )}
             </NavLink>
           ))}
         </nav>

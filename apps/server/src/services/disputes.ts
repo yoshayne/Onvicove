@@ -120,3 +120,27 @@ export async function handleDispute(d: Stripe.Dispute, connectAccount?: string):
     });
   }
 }
+
+/**
+ * Pulls disputes straight from Stripe (every store's account, plus the platform's own) and records any we haven't seen,
+ * emailing the store and us for new ones. For disputes that opened before the webhook events were switched on.
+ */
+export async function syncDisputesFromStripe(): Promise<{ checked: number; found: number; errors: number }> {
+  const accounts = await db`SELECT stripe_account_id FROM tenants WHERE stripe_account_id IS NOT NULL LIMIT 500`;
+  let found = 0;
+  let errors = 0;
+  const targets: (string | undefined)[] = [undefined, ...accounts.map((r) => r.stripe_account_id as string)];
+  for (const acct of targets) {
+    try {
+      const list = await stripe.disputes.list({ limit: 50 }, acct ? { stripeAccount: acct } : undefined);
+      for (const d of list.data) {
+        await handleDispute(d, acct);
+        found++;
+      }
+    } catch (err) {
+      errors++;
+      console.warn(`Dispute sync failed for ${acct ?? 'platform'}:`, err instanceof Error ? err.message : err);
+    }
+  }
+  return { checked: targets.length, found, errors };
+}

@@ -1208,3 +1208,15 @@ export async function sendAdminDispute(data: {
     `),
   });
 }
+
+/** A short personal note from us to a store owner, with one button. */
+export async function sendTenantNote(data: { toEmail: string; companyName: string; subject: string; note: string; buttonText: string; buttonUrl: string }): Promise<void> {
+  await sendTransacEmail({
+    to: [{ email: data.toEmail, name: data.companyName }],
+    subject: data.subject,
+    htmlContent: wrap(escapeHtml(data.subject), `
+      ${data.note.split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br/>')}</p>`).join('')}
+      ${btn(data.buttonText, data.buttonUrl)}
+    `),
+  });
+}
