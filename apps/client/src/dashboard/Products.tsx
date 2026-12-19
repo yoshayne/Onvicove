@@ -8,6 +8,7 @@ import Badge from '../components/shared/Badge';
 import Button from '../components/shared/Button';
 import Modal from '../components/shared/Modal';
 import { Input, Textarea } from '../components/shared/Input';
+import PlanLimitBanner from '../components/shared/PlanLimitBanner';
 import MoveButtons from '../components/shared/MoveButtons';
 import { useReorder } from '../lib/reorder';
 import { useDragReorder } from '../lib/dragReorder';
@@ -625,6 +626,7 @@ export default function Products() {
         <h1 className="text-2xl font-bold text-slate-900">Products</h1>
         <Button onClick={openCreate}>Add product</Button>
       </div>
+      <PlanLimitBanner />
 
       {isLoading ? (
         <div className="flex h-64 items-center justify-center"><Spinner size="lg" /></div>
@@ -666,7 +668,7 @@ export default function Products() {
                   <td className="px-4 py-3 text-slate-700">{formatCents(p.price_cents)}</td>
                   <td className="px-4 py-3 text-slate-700">{p.stock_quantity ?? '-'}</td>
                   <td className="px-4 py-3">
-                    <Badge tone={p.is_active ? 'success' : 'default'}>{p.is_active ? 'Active' : 'Inactive'}</Badge>
+                    <Badge tone={p.is_active ? 'success' : 'default'}>{p.is_active ? 'Active' : p.plan_hidden ? 'Hidden by plan' : 'Inactive'}</Badge>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex gap-2">

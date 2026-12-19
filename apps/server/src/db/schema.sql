@@ -793,3 +793,12 @@ CREATE TABLE IF NOT EXISTS disputes (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_disputes_tenant ON disputes(tenant_id, opened_at DESC);
+
+-- When a store drops to Starter, items over the plan limit are hidden after a grace period (and come back on upgrade).
+-- plan_hidden marks items WE switched off (is_active = FALSE), so an upgrade restores exactly those.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS plan_hidden BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE services ADD COLUMN IF NOT EXISTS plan_hidden BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS downgraded_at TIMESTAMPTZ;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS downgrade_notified_at TIMESTAMPTZ;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS downgrade_reminded_at TIMESTAMPTZ;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS downgrade_enforced_at TIMESTAMPTZ;

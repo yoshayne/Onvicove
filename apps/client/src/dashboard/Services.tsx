@@ -10,6 +10,7 @@ import Badge from '../components/shared/Badge';
 import Button from '../components/shared/Button';
 import Modal from '../components/shared/Modal';
 import { Input, Textarea } from '../components/shared/Input';
+import PlanLimitBanner from '../components/shared/PlanLimitBanner';
 import MoveButtons from '../components/shared/MoveButtons';
 import { useReorder } from '../lib/reorder';
 import { useDragReorder } from '../lib/dragReorder';
@@ -178,6 +179,7 @@ export default function Services() {
         <h1 className="text-2xl font-bold text-slate-900">Services</h1>
         <Button onClick={openCreate} disabled={atLimit}>Add service</Button>
       </div>
+      <PlanLimitBanner />
 
       {isStarter && limits?.services != null && (
         <div className={`rounded-lg px-4 py-3 text-sm ${atLimit ? 'bg-amber-50 text-amber-900' : 'bg-slate-50 text-slate-600'}`}>
@@ -234,7 +236,7 @@ export default function Services() {
                   </td>
                   <td className="px-4 py-3">
                     <Badge tone={s.is_active ? 'success' : 'default'}>
-                      {s.is_active ? 'Active' : 'Inactive'}
+                      {s.is_active ? 'Active' : s.plan_hidden ? 'Hidden by plan' : 'Inactive'}
                     </Badge>
                   </td>
                   <td className="px-4 py-3">

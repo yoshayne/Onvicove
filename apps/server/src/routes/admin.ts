@@ -10,6 +10,7 @@ import { stripe, refundStorePayment } from '../services/stripe';
 import { refreshStripeStatuses } from '../services/stripeAccounts';
 import { recordAdminAction } from '../services/auditLog';
 import { syncDisputesFromStripe, disputeReasonText } from '../services/disputes';
+import { markDowngraded, clearDowngrade } from '../services/planLimits';
 import { getPlatformSettings, savePlatformSettings, DEFAULT_PLATFORM_SETTINGS, type PlatformSettings } from '../services/settings';
 import {
   sendPlanUpgraded, sendPlanDowngraded, sendAccountSuspended, sendAccountReactivated,
@@ -267,6 +268,11 @@ app.patch('/tenants/:id', async (c) => {
   domainCache.invalidate(rows[0].custom_domain as string | null);
   domainCache.invalidateSlug(before.slug as string);
   domainCache.invalidateSlug(rows[0].slug as string);
+
+  if (updates.plan && updates.plan !== before.plan) {
+    if (updates.plan === 'starter') await markDowngraded(id);
+    else await clearDowngrade(id);
+  }
 
   const baseUrl = getBaseUrl();
   const ownerEmail = before.email as string | null;

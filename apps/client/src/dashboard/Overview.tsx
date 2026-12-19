@@ -16,6 +16,7 @@ import { isPaidOrder, isLiveBooking, isUnpaidBooking, isUnpaidOrder, moneyEvents
 import Spinner from '../components/shared/Spinner';
 import StripeStatusCard from '../components/stripe/StripeStatusCard';
 import DisputesCard from '../components/stripe/DisputesCard';
+import PlanLimitBanner from '../components/shared/PlanLimitBanner';
 import MilestoneCard from './MilestoneCard';
 import PendingThemeBanner from './PendingThemeBanner';
 
@@ -397,6 +398,7 @@ export default function Overview() {
       <MilestoneCard />
       <StripeStatusCard />
       <DisputesCard />
+      <PlanLimitBanner />
 
       {(unpaidBookings.length > 0 || unpaidOrders.length > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

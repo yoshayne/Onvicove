@@ -95,6 +95,7 @@ export interface Product {
   category: string | null;
   tags: string[];
   is_active: boolean;
+  plan_hidden?: boolean;
   is_featured: boolean;
   digital_file_key: string | null;
   subscription_interval: SubscriptionInterval;
@@ -126,6 +127,7 @@ export interface Service {
   image_urls?: string[];
   category: string | null;
   is_active: boolean;
+  plan_hidden?: boolean;
   is_featured: boolean;
   requires_deposit: boolean;
   deposit_cents: number | null;

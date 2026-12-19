@@ -1,4 +1,5 @@
 import { db } from '../db/client';
+import { markDowngraded, clearDowngrade } from './planLimits';
 
 export type PaidPlan = 'pro' | 'business';
 
@@ -70,6 +71,7 @@ export async function applySubscription(sub: StripeSubscriptionLike): Promise<{ 
           stripe_subscription_status = ${status === 'incomplete_expired' ? 'none' : status}, updated_at = NOW()
       WHERE id = ${tenant.id}
     `;
+    if (tenant.plan !== 'starter') await markDowngraded(tenant.id as string);
     return { plan: 'starter', status };
   }
 
@@ -83,6 +85,8 @@ export async function applySubscription(sub: StripeSubscriptionLike): Promise<{ 
     `;
     // The Pro theme they picked while on Starter turns on now that they're paid up
     await db`UPDATE tenants SET theme_id = desired_theme_id, desired_theme_id = NULL WHERE id = ${tenant.id} AND desired_theme_id IS NOT NULL`;
+    // Paid again: end any grace period and bring back items that were hidden for being over the Starter limits
+    await clearDowngrade(tenant.id as string);
     return { plan, status: display };
   }
 

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { db } from '../db/client';
+import { limitStatus } from '../services/planLimits';
 import { requireAuth } from '../middleware/clerk';
 import { requireTenant } from '../middleware/tenant';
 import { stripe } from '../services/stripe';
@@ -52,6 +53,12 @@ app.get('/plans', async (c) => {
     charge_model: CHARGE_MODEL,
     stripe_fee: { percent: STRIPE_CARD_FEE.percent, fixed_cents: STRIPE_CARD_FEE.fixedCents },
   });
+});
+
+// GET /api/subscriptions/limits — is this store over its plan's product/service limits after a downgrade?
+app.get('/limits', async (c) => {
+  const tenant = c.get('tenant') as unknown as { id: string; plan: string };
+  return c.json(await limitStatus(tenant));
 });
 
 // GET /api/subscriptions/status

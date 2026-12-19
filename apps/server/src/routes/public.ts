@@ -298,7 +298,7 @@ app.post('/:slug/orders', async (c) => {
   const itemRows: { product_id: string; variant_id: string | null; name: string; quantity: number; price_cents: number; total_cents: number }[] = [];
 
   for (const item of d.items) {
-    const products = await db`SELECT * FROM products WHERE id = ${item.product_id} AND tenant_id = ${tenant.id} LIMIT 1`;
+    const products = await db`SELECT * FROM products WHERE id = ${item.product_id} AND tenant_id = ${tenant.id} AND is_active = TRUE LIMIT 1`;
     const product = products[0];
     if (!product) return c.json({ error: `Product ${item.product_id} not found` }, 404);
 
@@ -465,7 +465,7 @@ app.post('/:slug/bookings', async (c) => {
   const tenant = tenants[0];
   if (!tenant) return c.json({ error: 'Store not found' }, 404);
 
-  const services = await db`SELECT * FROM services WHERE id = ${d.service_id} AND tenant_id = ${tenant.id} LIMIT 1`;
+  const services = await db`SELECT * FROM services WHERE id = ${d.service_id} AND tenant_id = ${tenant.id} AND is_active = TRUE LIMIT 1`;
   const baseService = services[0];
   if (!baseService) return c.json({ error: 'Service not found' }, 404);
   if (baseService.billing_type === 'recurring') return c.json({ error: 'This is a monthly plan. Please use the plan checkout.' }, 400);

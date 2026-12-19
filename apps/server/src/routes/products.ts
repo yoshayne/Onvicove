@@ -7,6 +7,7 @@ import { orderSchema, reorderRows, nextSortOrder } from '../services/ordering';
 
 import { enrichWithUrls } from '../services/storage';
 import { checkItemLimit } from '../services/settings';
+import { canGoLive } from '../services/planLimits';
 import { ensureStorefrontSection } from '../services/storefrontSections';
 
 const app = new Hono();
@@ -149,6 +150,15 @@ app.patch('/:id', async (c) => {
   const updates: Record<string, unknown> = { ...rest };
   if (rest.image_keys !== undefined) updates.image_keys = db.json(rest.image_keys);
   if (rest.tags !== undefined) updates.tags = db.json(rest.tags);
+  if (rest.is_active === true) {
+    // Switching an item on: respect the live limit once hiding has started, and it's no longer "hidden by plan"
+    const cur = await db`SELECT is_active FROM products WHERE id = ${id} AND tenant_id = ${tenant.id} LIMIT 1`;
+    if (cur[0] && !cur[0].is_active) {
+      const live = await canGoLive(tenant as unknown as { id: string; plan: string }, 'product');
+      if (!live.ok) return c.json({ error: `Your plan allows ${live.limit} live products. Switch another one off first, or upgrade.` }, 402);
+    }
+    updates.plan_hidden = false;
+  }
 
   let productRow: Record<string, unknown>;
 

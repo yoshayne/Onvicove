@@ -1220,3 +1220,40 @@ export async function sendTenantNote(data: { toEmail: string; companyName: strin
     `),
   });
 }
+
+// ─── Plan ended: items over the Starter limits ───────────────────────────────
+
+export async function sendPlanLimitNotice(data: {
+  toEmail: string; companyName: string; stage: 'start' | 'reminder' | 'hidden';
+  over: { products: number; services: number }; productLimit: number | null; serviceLimit: number | null;
+  enforceDate: string; upgradeUrl: string; dashboardUrl: string;
+}): Promise<void> {
+  const date = new Date(data.enforceDate).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const parts: string[] = [];
+  if (data.over.products > 0) parts.push(`${data.over.products} product${data.over.products === 1 ? '' : 's'}`);
+  if (data.over.services > 0) parts.push(`${data.over.services} service${data.over.services === 1 ? '' : 's'}`);
+  const what = parts.join(' and ');
+  const limits = `Starter includes ${data.productLimit ?? 'unlimited'} products and ${data.serviceLimit ?? 'unlimited'} services`;
+  let subject: string;
+  let title: string;
+  let body: string;
+  if (data.stage === 'hidden') {
+    subject = `${what} hidden from your site — ${data.companyName}`;
+    title = 'Some items are now hidden';
+    body = `<p>Your paid plan has ended, and ${escapeHtml(limits)}. We've hidden <strong>${escapeHtml(what)}</strong> from <strong>${escapeHtml(data.companyName)}</strong>.</p>
+      <p>Nothing was deleted. Your hidden items are saved and come back the moment you upgrade. To choose which ones stay live, drag your list into order or switch items off in Products and Services.</p>`;
+  } else {
+    subject = data.stage === 'reminder'
+      ? `${what} will be hidden in 3 days — ${data.companyName}`
+      : `Your plan ended: keep ${what} live by upgrading — ${data.companyName}`;
+    title = data.stage === 'reminder' ? 'Your items will be hidden soon' : 'Your paid plan has ended';
+    body = `<p>${escapeHtml(limits)}, and <strong>${escapeHtml(data.companyName)}</strong> has ${escapeHtml(what)} more than that.</p>
+      <p>Everything stays live until <strong>${escapeHtml(date)}</strong>. After that, the extras are hidden from your site. Nothing is deleted, and they return when you upgrade.</p>
+      <p>To keep them all live, upgrade your plan. Or choose what stays: featured items and the top of your list stay live first, so drag your list into order or switch items off in Products and Services.</p>`;
+  }
+  await sendTransacEmail({
+    to: [{ email: data.toEmail, name: data.companyName }],
+    subject,
+    htmlContent: wrap(title, `${body}${btn(data.stage === 'hidden' ? 'Upgrade to bring them back' : 'Keep everything live', data.upgradeUrl)}`),
+  });
+}
