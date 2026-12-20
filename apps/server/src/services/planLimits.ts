@@ -12,8 +12,8 @@ export async function markDowngraded(tenantId: string): Promise<void> {
 /** The store is on a paid plan again: end any grace period and bring back everything we hid. */
 export async function clearDowngrade(tenantId: string): Promise<void> {
   await db`
-    UPDATE tenants SET downgraded_at = NULL, downgrade_notified_at = NULL, downgrade_reminded_at = NULL, downgrade_enforced_at = NULL
-    WHERE id = ${tenantId} AND downgraded_at IS NOT NULL
+    UPDATE tenants SET downgraded_at = NULL, downgrade_notified_at = NULL, downgrade_reminded_at = NULL, downgrade_enforced_at = NULL, billing_restricted_at = NULL
+    WHERE id = ${tenantId} AND (downgraded_at IS NOT NULL OR billing_restricted_at IS NOT NULL)
   `;
   await db`UPDATE products SET is_active = TRUE, plan_hidden = FALSE, updated_at = NOW() WHERE tenant_id = ${tenantId} AND plan_hidden`;
   await db`UPDATE services SET is_active = TRUE, plan_hidden = FALSE, updated_at = NOW() WHERE tenant_id = ${tenantId} AND plan_hidden`;
@@ -21,6 +21,7 @@ export async function clearDowngrade(tenantId: string): Promise<void> {
 
 export interface LimitStatus {
   active: boolean; // the banner should show
+  restricted: boolean; // an admin restricted the store because its plan payment failed
   graceEndsAt: string | null;
   hidingStarted: boolean;
   products: { live: number; limit: number | null; hidden: number };
@@ -29,7 +30,7 @@ export interface LimitStatus {
 }
 
 export async function limitStatus(tenant: { id: string; plan: string }): Promise<LimitStatus> {
-  const [t] = await db`SELECT downgraded_at, downgrade_enforced_at FROM tenants WHERE id = ${tenant.id} LIMIT 1`;
+  const [t] = await db`SELECT downgraded_at, downgrade_enforced_at, billing_restricted_at FROM tenants WHERE id = ${tenant.id} LIMIT 1`;
   const limits = await getPlanLimits(tenant.plan);
   const [p] = await db`SELECT COUNT(*) FILTER (WHERE is_active) AS live, COUNT(*) FILTER (WHERE plan_hidden) AS hidden FROM products WHERE tenant_id = ${tenant.id}`;
   const [s] = await db`SELECT COUNT(*) FILTER (WHERE is_active) AS live, COUNT(*) FILTER (WHERE plan_hidden) AS hidden FROM services WHERE tenant_id = ${tenant.id}`;
@@ -39,8 +40,9 @@ export async function limitStatus(tenant: { id: string; plan: string }): Promise
   const overBy = { products: over(products), services: over(services) };
   const downgradedAt = t?.downgraded_at ? new Date(t.downgraded_at as string) : null;
   const graceEnds = downgradedAt ? new Date(downgradedAt.getTime() + GRACE_DAYS * 86_400_000) : null;
-  const active = tenant.plan === 'starter' && !!downgradedAt && (overBy.products > 0 || overBy.services > 0 || products.hidden > 0 || services.hidden > 0);
-  return { active, graceEndsAt: graceEnds ? graceEnds.toISOString() : null, hidingStarted: !!graceEnds && graceEnds.getTime() <= Date.now(), products, services, overBy };
+  const restricted = tenant.plan === 'starter' && !!t?.billing_restricted_at;
+  const active = restricted || tenant.plan === 'starter' && !!downgradedAt && (overBy.products > 0 || overBy.services > 0 || products.hidden > 0 || services.hidden > 0);
+  return { active, restricted, graceEndsAt: graceEnds ? graceEnds.toISOString() : null, hidingStarted: !!graceEnds && graceEnds.getTime() <= Date.now(), products, services, overBy };
 }
 
 /**
@@ -83,4 +85,18 @@ export async function canGoLive(tenant: { id: string; plan: string }, kind: 'pro
   // Only strict after hiding has started; before that, the grace period lets everything stay live
   if (!t?.downgrade_enforced_at) return { ok: true };
   return Number(row.n) + 1 > limit ? { ok: false, limit } : { ok: true };
+}
+
+/**
+ * An admin restricts a store whose plan payment failed: Starter right now (no grace period), items over the Starter limits
+ * hidden at once. The Stripe subscription is left alone, so paying the outstanding invoice restores the plan and the items.
+ */
+export async function restrictForNonPayment(tenantId: string): Promise<{ products: number; services: number }> {
+  await db`
+    UPDATE tenants SET plan = 'starter', billing_restricted_at = NOW(),
+      downgraded_at = LEAST(COALESCE(downgraded_at, NOW()), NOW() - make_interval(days => ${GRACE_DAYS})),
+      downgrade_notified_at = NOW(), downgrade_reminded_at = NOW(), downgrade_enforced_at = NOW(), updated_at = NOW()
+    WHERE id = ${tenantId}
+  `;
+  return hideExcess(tenantId, 'starter');
 }

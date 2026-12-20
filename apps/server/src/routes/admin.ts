@@ -10,12 +10,13 @@ import { stripe, refundStorePayment } from '../services/stripe';
 import { refreshStripeStatuses } from '../services/stripeAccounts';
 import { recordAdminAction } from '../services/auditLog';
 import { syncDisputesFromStripe, disputeReasonText } from '../services/disputes';
-import { markDowngraded, clearDowngrade } from '../services/planLimits';
+import { markDowngraded, clearDowngrade, restrictForNonPayment } from '../services/planLimits';
+import { billingHistoryFor, openInvoiceFor } from '../services/billingHistory';
 import { getPlatformSettings, savePlatformSettings, DEFAULT_PLATFORM_SETTINGS, type PlatformSettings } from '../services/settings';
 import {
   sendPlanUpgraded, sendPlanDowngraded, sendAccountSuspended, sendAccountReactivated,
   sendOrderRefunded, sendBookingRefunded, sendAdminRefund,
-  sendInvite, sendTenantDisputeOpened, sendTenantNote,
+  sendInvite, sendTenantDisputeOpened, sendTenantNote, sendPaymentRestriction,
 } from '../services/email';
 import { renderFlyerSet, loadFlyerStore, FLYER_FORMATS, firstSaleInfo, sendFirstSaleToOwner } from '../services/milestones';
 import { getSignedFileUrl } from '../services/storage';
@@ -234,6 +235,55 @@ const updateTenantSchema = z.object({
   plan: z.enum(['starter', 'pro', 'business']).optional(),
   plan_expires_at: z.string().datetime().nullable().optional(),
   is_active: z.boolean().optional(),
+});
+
+// GET /api/admin/tenants/:id/billing — the store's own plan billing: every payment attempt (with why a card failed) and what is owed now
+app.get('/tenants/:id/billing', async (c) => {
+  const id = c.req.param('id');
+  const [t] = await db`SELECT plan, stripe_customer_id, stripe_subscription_id, stripe_subscription_status, plan_expires_at, billing_restricted_at FROM tenants WHERE id = ${id} LIMIT 1`;
+  if (!t) return c.json({ error: 'Tenant not found' }, 404);
+  const base = {
+    plan: t.plan, subscription_status: t.stripe_subscription_status ?? null, plan_expires_at: t.plan_expires_at ?? null,
+    restricted_at: t.billing_restricted_at ?? null, has_billing_account: !!t.stripe_customer_id,
+  };
+  if (!t.stripe_customer_id) return c.json({ ...base, payments: [], open_invoice: null });
+  try {
+    return c.json({ ...base, ...(await billingHistoryFor(t.stripe_customer_id as string)) });
+  } catch (err) {
+    console.error('Billing history error:', err instanceof Error ? err.message : err);
+    return c.json({ error: "Couldn't load billing history from Stripe." }, 502);
+  }
+});
+
+// POST /api/admin/tenants/:id/restrict — plan payment failed: Starter now, extras hidden now, owner told what to pay
+app.post('/tenants/:id/restrict', async (c) => {
+  const id = c.req.param('id');
+  const rows = await db`SELECT t.*, u.email AS owner_email FROM tenants t LEFT JOIN users u ON u.clerk_user_id = t.clerk_user_id WHERE t.id = ${id} LIMIT 1`;
+  const t = rows[0];
+  if (!t) return c.json({ error: 'Tenant not found' }, 404);
+  if (t.plan === 'starter') return c.json({ error: 'This store is already on Starter.' }, 400);
+  const previousPlan = t.plan as string;
+
+  const hidden = await restrictForNonPayment(id);
+  await logAdminAction(c, 'restrict_for_nonpayment', 'tenant', id, { company_name: t.company_name, previous_plan: previousPlan, hidden_products: hidden.products, hidden_services: hidden.services });
+  domainCache.invalidateSlug(t.slug as string);
+
+  let emailed = false;
+  if (t.owner_email) {
+    const payUrl = t.stripe_customer_id
+      ? await openInvoiceFor(t.stripe_customer_id as string).then((i) => i?.pay_url ?? null).catch(() => null)
+      : null;
+    try {
+      await sendPaymentRestriction({
+        toEmail: t.owner_email as string, companyName: t.company_name as string, previousPlan,
+        hidden, payUrl, billingUrl: `${getBaseUrl()}/dashboard/billing`,
+      });
+      emailed = true;
+    } catch (err) {
+      console.error('Restriction email error:', err);
+    }
+  }
+  return c.json({ restricted: true, hidden, emailed });
 });
 
 // PATCH /api/admin/tenants/:id

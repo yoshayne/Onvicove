@@ -5,6 +5,8 @@ import { useApi } from '../../lib/api';
 
 interface LimitStatus {
   active: boolean;
+  restricted?: boolean;
+  payUrl?: string | null;
   graceEndsAt: string | null;
   hidingStarted: boolean;
   products: { live: number; limit: number | null; hidden: number };
@@ -34,6 +36,26 @@ export default function PlanLimitBanner() {
     data.overBy.services > 0 ? `${data.overBy.services} service${data.overBy.services === 1 ? '' : 's'}` : '',
   ].filter(Boolean).join(' and ');
   const limits = `Starter includes ${data.products.limit ?? 'unlimited'} products and ${data.services.limit ?? 'unlimited'} services`;
+
+  if (data.restricted) {
+    return (
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-4">
+        <div className="flex max-w-3xl items-start gap-3">
+          <AlertTriangle size={18} className="mt-0.5 shrink-0 text-red-600" />
+          <div className="text-sm text-slate-700">
+            <p className="font-semibold text-slate-900">Payment needed to restore your plan</p>
+            <p className="mt-0.5">
+              Your plan payment didn't go through, so your account is on Starter. {limits}.
+              {hiddenParts ? ` ${hiddenParts} ${hiddenParts.startsWith('1 ') && !hiddenParts.includes(' and ') ? 'is' : 'are'} hidden from your site for now.` : ''} Pay what's outstanding and your plan and hidden items return automatically.
+            </p>
+          </div>
+        </div>
+        {data.payUrl
+          ? <a href={data.payUrl} target="_blank" rel="noreferrer" className="shrink-0 rounded-lg bg-red-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-red-700">Pay now</a>
+          : <Link to="/dashboard/billing" className="shrink-0 rounded-lg bg-red-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-red-700">Go to Billing</Link>}
+      </div>
+    );
+  }
 
   const waiting = !data.hidingStarted && overParts;
   if (!waiting && !hiddenParts) return null;

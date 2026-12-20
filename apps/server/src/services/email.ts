@@ -1257,3 +1257,28 @@ export async function sendPlanLimitNotice(data: {
     htmlContent: wrap(title, `${body}${btn(data.stage === 'hidden' ? 'Upgrade to bring them back' : 'Keep everything live', data.upgradeUrl)}`),
   });
 }
+
+export async function sendPaymentRestriction(data: {
+  toEmail: string; companyName: string; previousPlan: string; hidden: { products: number; services: number };
+  payUrl: string | null; billingUrl: string;
+}): Promise<void> {
+  const plan = data.previousPlan.charAt(0).toUpperCase() + data.previousPlan.slice(1);
+  const hiddenParts: string[] = [];
+  if (data.hidden.products > 0) hiddenParts.push(`${data.hidden.products} product${data.hidden.products === 1 ? '' : 's'}`);
+  if (data.hidden.services > 0) hiddenParts.push(`${data.hidden.services} service${data.hidden.services === 1 ? '' : 's'}`);
+  const hiddenLine = hiddenParts.length
+    ? `<p>Because Starter has smaller limits, <strong>${escapeHtml(hiddenParts.join(' and '))}</strong> ${hiddenParts.length === 1 && hiddenParts[0].startsWith('1 ') ? 'is' : 'are'} hidden from your site for now. Nothing was deleted.</p>`
+    : '';
+  await sendTransacEmail({
+    to: [{ email: data.toEmail, name: data.companyName }],
+    subject: `Payment needed to restore your ${plan} plan — ${data.companyName}`,
+    htmlContent: wrap('We couldn\'t collect your plan payment', `
+      <p>Your ${escapeHtml(plan)} plan payment for <strong>${escapeHtml(data.companyName)}</strong> didn't go through, so your account has been moved to the <strong>Starter</strong> plan.</p>
+      <p>That means your store keeps working, but ${escapeHtml(plan)}-only features are off: your own branding and design sections, premium extras, and anything above Starter's limits.</p>
+      ${hiddenLine}
+      <p><strong>To get your ${escapeHtml(plan)} plan back, your payment is needed first.</strong> Pay what's outstanding${data.payUrl ? ' using the button below' : ' from the Billing page'}. As soon as it goes through, your plan and your hidden items return automatically.</p>
+      ${data.payUrl ? btn('Pay now', data.payUrl) : ''}
+      <p style="margin-top:16px">If your card changed or expired, you can update it in <a href="${escapeHtml(data.billingUrl)}">Billing</a>. Questions? Just reply to this email.</p>
+    `),
+  });
+}

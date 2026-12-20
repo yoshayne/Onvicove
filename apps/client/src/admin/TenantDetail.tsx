@@ -8,6 +8,7 @@ import Spinner from '../components/shared/Spinner';
 import Badge from '../components/shared/Badge';
 import Button from '../components/shared/Button';
 import Toast, { type ToastMessage } from '../components/shared/Toast';
+import TenantBilling from './TenantBilling';
 
 interface TenantDetailResponse {
   tenant: Tenant;
@@ -268,6 +269,8 @@ export default function TenantDetail() {
           </p>
         )}
       </div>
+
+      <TenantBilling tenantId={tenant.id} companyName={tenant.company_name} />
 
       <div className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="mb-3 text-sm font-medium text-slate-500">Account status</div>

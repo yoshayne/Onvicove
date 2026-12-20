@@ -802,3 +802,6 @@ ALTER TABLE tenants ADD COLUMN IF NOT EXISTS downgraded_at TIMESTAMPTZ;
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS downgrade_notified_at TIMESTAMPTZ;
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS downgrade_reminded_at TIMESTAMPTZ;
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS downgrade_enforced_at TIMESTAMPTZ;
+
+-- An admin restricted this store to Starter because its plan payment failed. Stays until the plan is paid (or an admin sets a plan).
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS billing_restricted_at TIMESTAMPTZ;

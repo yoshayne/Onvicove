@@ -57,7 +57,7 @@ export async function applySubscription(sub: StripeSubscriptionLike): Promise<{ 
   const plan = planForPrice(priceId);
   const periodEnd = new Date(sub.current_period_end * 1000).toISOString();
 
-  const rows = await db`SELECT id, plan, stripe_subscription_id FROM tenants WHERE stripe_customer_id = ${customerId} LIMIT 1`;
+  const rows = await db`SELECT id, plan, stripe_subscription_id, billing_restricted_at FROM tenants WHERE stripe_customer_id = ${customerId} LIMIT 1`;
   const tenant = rows[0];
   if (!tenant) return { plan: null, status };
 
@@ -73,6 +73,13 @@ export async function applySubscription(sub: StripeSubscriptionLike): Promise<{ 
     `;
     if (tenant.plan !== 'starter') await markDowngraded(tenant.id as string);
     return { plan: 'starter', status };
+  }
+
+  // An admin restricted this store for non-payment: a card still being retried (past_due) must not hand the plan back.
+  // Only an actual payment (active / trialing) lifts the restriction.
+  if (tenant.billing_restricted_at && status !== 'active' && status !== 'trialing') {
+    await db`UPDATE tenants SET stripe_subscription_id = ${sub.id}, stripe_subscription_status = ${status}, updated_at = NOW() WHERE id = ${tenant.id}`;
+    return { plan: tenant.plan as string, status };
   }
 
   if (ENTITLED_STATUSES.has(status) && plan) {

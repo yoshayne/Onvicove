@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { db } from '../db/client';
 import { limitStatus } from '../services/planLimits';
+import { openInvoiceFor } from '../services/billingHistory';
 import { requireAuth } from '../middleware/clerk';
 import { requireTenant } from '../middleware/tenant';
 import { stripe } from '../services/stripe';
@@ -57,8 +58,14 @@ app.get('/plans', async (c) => {
 
 // GET /api/subscriptions/limits — is this store over its plan's product/service limits after a downgrade?
 app.get('/limits', async (c) => {
-  const tenant = c.get('tenant') as unknown as { id: string; plan: string };
-  return c.json(await limitStatus(tenant));
+  const tenant = c.get('tenant') as unknown as { id: string; plan: string; stripe_customer_id: string | null };
+  const status = await limitStatus(tenant);
+  // A restricted store needs the page where it can pay what it owes
+  let payUrl: string | null = null;
+  if (status.restricted && tenant.stripe_customer_id) {
+    payUrl = await openInvoiceFor(tenant.stripe_customer_id).then((i) => i?.pay_url ?? null).catch(() => null);
+  }
+  return c.json({ ...status, payUrl });
 });
 
 // GET /api/subscriptions/status
